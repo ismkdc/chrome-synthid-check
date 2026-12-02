@@ -100,3 +100,15 @@ test('focus and reset use the expected chrome calls', async () => {
   await h.adapter.focus(9);
   assert.ok(h.calls.some(c => c[0] === 'window' && c[2] === true));
 });
+
+test('sendRunCheck returns a started worker response', async () => {
+  const h = makeHarness({ storedId: 9 });
+  const response = await h.adapter.sendRunCheck(9, { checkId: 'c1' });
+  assert.equal(response.started, true);
+});
+
+test('sendRunCheck rejects a worker that did not start', async () => {
+  const h = makeHarness({ storedId: 9 });
+  h.chromeApi.tabs.sendMessage = async () => ({ started: false, error: 'busy' });
+  await assert.rejects(h.adapter.sendRunCheck(9, { checkId: 'c1' }), /did not start/);
+});

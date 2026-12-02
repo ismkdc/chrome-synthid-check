@@ -26,7 +26,13 @@
     },
     {
       "matches": ["https://synthid.com/*"],
-      "js": ["src/shared/constants.js", "src/shared/result-parser.js", "src/content/synthid.js"],
+      "js": [
+        "src/shared/constants.js",
+        "src/shared/base64.js",
+        "src/shared/result-parser.js",
+        "src/content/synthid-selectors.js",
+        "src/content/synthid.js"
+      ],
       "run_at": "document_idle"
     }
   ],

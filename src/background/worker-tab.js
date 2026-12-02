@@ -9,6 +9,7 @@
     'shared/constants.js',
     'shared/base64.js',
     'shared/result-parser.js',
+    'content/synthid-selectors.js',
     'content/synthid.js'
   ];
 
@@ -101,8 +102,9 @@
     }
 
     async function sendRunCheck(tabId, payload) {
+      let response;
       try {
-        return await tabs.sendMessage(tabId, { type: 'RUN_CHECK', payload }, { frameId: 0 });
+        response = await tabs.sendMessage(tabId, { type: 'RUN_CHECK', payload }, { frameId: 0 });
       } catch (error) {
         let tab = null;
         try { tab = await tabs.get(tabId); } catch (_) { /* ignore */ }
@@ -110,8 +112,12 @@
           return { started: true, navigationStarted: true };
         }
         await inject(tabId);
-        return tabs.sendMessage(tabId, { type: 'RUN_CHECK', payload }, { frameId: 0 });
+        response = await tabs.sendMessage(tabId, { type: 'RUN_CHECK', payload }, { frameId: 0 });
       }
+      if (!response || response.started !== true) {
+        throw new Error('Worker did not start the check');
+      }
+      return response;
     }
 
     async function focus(tabId) {
