@@ -147,6 +147,10 @@ karşılamıyor.
    uyarısı, "synthid.com'da aç" ve "Yeniden kontrol et" bağlantıları.
 8. Aynı görsel URL'si tekrar kontrol edilirse 10 dakika boyunca önbellek
    kullanılır; kullanıcı "Yeniden kontrol et" ile zorlayabilir.
+9. Klavye/erişilebilirlik yolu: görsele sağ tıklanıp **Bu görseli SynthID
+   ile kontrol et** seçilebilir; bu menü klavyeden menü tuşuyla da
+   açılabilir. Sonuç, görsel bulunursa üzerinde rozet, bulunamazsa
+   sayfanın sağ alt köşesindeki bildirimde gösterilir.
 
 ### 5.2 Düğme ve rozet
 
@@ -164,6 +168,11 @@ karşılamıyor.
   tıklaması `stopPropagation` eder.
 - Erişilebilirlik: gerçek `<button>`, `aria-label`, klavye odağı, Esc ile
   kapanan balon, `aria-live` ile sonuç duyurusu.
+- Klavye yolu: hover düğmesi klavye-only kullanıcı için yeterli değildir.
+  Bu yüzden görsel bağlam menüsüne **Bu görseli SynthID ile kontrol et**
+  eklenir; menü klavyeden de açılabilir. "Her zaman göster" modunda
+  rozetler sekme sırasına girer; hover modunda düğme yalnızca görünürken
+  odaklanabilir.
 - Tam ekran: `fullscreenchange` olduğunda overlay tam ekran elementine
   taşınır.
 
@@ -229,6 +238,8 @@ Popup (tarayıcı eylem simgesi):
   - Görsel indirme ve MIME/tür çözümleme.
   - Worker sekmesi yaşam döngüsü.
   - Popup ve content script'ler arasında mesaj yönlendirme.
+  - Görsel bağlam menüsü; seçilen görseli kaynak content script'e
+    bildirme.
 - `content/page.js`
   - Uygun görselleri bulma, hover düğmesi, rozetler, ayrıntı balonu.
   - Görsel URL'sini çözme; gerekirse canvas fallback.
@@ -300,6 +311,12 @@ Sıra:
 3. Sayfa içi `fetch` (aynı origin / CORS izinliyse).
 4. Canvas kopyası (son çare; yeniden kodlama uyarısı ile).
 
+Kuyrukta görsel baytları tutulmaz. Bekleyen bir istek yalnızca URL, MIME
+ipucu, boyut, kaynak tab/frame ve zaman damgası taşır. İndirme, istek
+kuyruktan çıktığında başlar; 20 sn'lik indirme zaman aşımı tıklama
+anında değil, bu anda başlar. Böylece service worker belleğinde 20 MB'lık
+baytlar biriktirilmez ve `storage.session` kotası zorlanmaz.
+
 - Background fetch: `credentials: 'omit'`, `referrer: pageUrl`,
   `referrerPolicy: 'strict-origin-when-cross-origin'`, 20 sn timeout.
 - `blob:` URL'leri background fetch edemez; kaynak content script
@@ -322,6 +339,9 @@ Kontrollü ve geri alınabilir adımlar:
 1. `location.pathname === '/'` değilse ana sayfaya dön; input bekle.
 2. Giriş/şart penceresi varsa dur ve background'a `signin_required` /
    `terms_required` bildir; sekmeyi öne çıkar. Otomatik kabul/tıklama yok.
+   Aktif kontrol `blocked` olarak biter, bekleyen kuyruk temizlenir;
+   giriş/şart tamamlandıktan sonra kullanıcı yeniden tıklar. Otomatik
+   devam yoktur.
 3. `input[type=file]` bulunana kadar (en fazla 15 sn) bekle.
 4. `DataTransfer` ile `File` oluştur, `input.files` ata, `change` ve
    `input` olaylarını gönder.
@@ -341,6 +361,9 @@ Kontrollü ve geri alınabilir adımlar:
   sürükle-bırak işleyicisini kullanır.
 - Metin işaretleri tek dosyada (`synthid-selectors.js`) tutulur; site
   dili/İngilizce metin değişirse tek yerden güncellenir.
+- Google çerez bildirimi otomatik kabul/reddedilmez. Yükleme input'una
+  erişimi engellemiyorsa yok sayılır; engelliyorsa `terms_required`
+  benzeri bir engel olarak raporlanır.
 - Sonuç metni asla `innerHTML` ile basılmaz; `textContent` kullanılır.
 
 ### 6.6 Sonuç ayrıştırma
@@ -365,16 +388,27 @@ Kontrollü ve geri alınabilir adımlar:
 - Kontroller arasında en az 1 sn boşluk.
 - Görsel indirme: 20 sn; worker hazır: 30 sn; yükleme tetikleme: 10 sn;
   sonuç: 90 sn.
+- Kuyrukta yalnızca URL/MIME/boyut, kaynak tab/frame kimliği ve zaman
+  damgası tutulur; görsel baytları yalnızca aktif kontrol sırasında
+  bellekte bulunur.
+- Kuyrukta 90 sn'den uzun bekleyen istek iptal edilir; kullanıcıya
+  "Sıra zaman aşımı" denir.
+- Kaynak sekme veya frame, istek başlamadan kapanır/gezinirse bekleyen
+  istek iptal edilir. Kontrol siteye çoktan iletilmişse tamamlanır ama
+  sonucu atılır; yeni bir yükleme başlatılmaz.
+- Giriş/şart engeli aktif kontrolü bitirir ve kuyruğu temizler; otomatik
+  devam yoktur. Kullanıcı engeli çözdükten sonra yeniden tıklar.
 - Otomatik yeniden deneme yok (kota/ToS riski). Kullanıcı "Yeniden
   kontrol et" ile açıkça tetikler.
 - Worker content script portu koparsa aktif kontrol hata ile kapanır;
   kuyruk devam eder.
-- Service worker yeniden başlarsa `storage.session`'dan kuyruk ve
-  `workerTabId` geri yüklenir; yarıda kalan kontrol "kesildi" olarak
-  işaretlenir.
+- Service worker yeniden başlarsa aktif ve bekleyen tüm kontroller iptal
+  edilir; baytlar kalıcı olmadığı için otomatik devam yoktur.
+  `storage.session`'dan yalnızca `workerTabId` ve durum geri yüklenir;
+  kullanıcıya "Kontrol kesildi, tekrar deneyin" gösterilir.
 - Aynı URL için 10 dakikalık bellek içi önbellek (en fazla 50 kayıt);
   "Yeniden kontrol" önbelleği atlar.
-- Sonuç yalnızca kaynak sekmeye/frame'e gönderilir; sekme kapanmışsa
+- Sonuç yalnızca kaynak sekmeye/frame'e gönderilir; kaynak kapanmışsa
   sessizce yok sayılır.
 
 ### 6.8 Görsel katmanı ve performans
@@ -426,6 +460,9 @@ synthid-ai-check/
     srcset.test.js
     result-parser.test.js
     manual-checklist.md
+    fixtures/
+      synthid-result-cases.html
+      test-images/          # yerel, ağa çıkmayan örnekler
 ```
 
 - Derleme adımı yok; klasör "Load unpacked" ile yüklenir.
@@ -440,7 +477,7 @@ synthid-ai-check/
 
 `manifest.json`:
 
-- `permissions`: `storage`, `tabs`, `scripting`
+- `permissions`: `storage`, `tabs`, `scripting`, `contextMenus`
 - `host_permissions`: `<all_urls>`, `https://synthid.com/*`
 - `content_scripts`:
   - `<all_urls>`: `shared/constants.js`, `shared/image-type.js`,
@@ -486,11 +523,33 @@ Gizlilik:
 9. Şartlar penceresi: otomatik kabul edilmediğini doğrula.
 10. Kota: hata metni ve sıfırlanma süresi.
 11. Worker sekmesini kapat; sonraki kontrol yeniden oluşturur.
-12. Service worker'ı durdur (`chrome://serviceworker-internals`); kuyruk
-    ve worker sekmesi geri yüklenir.
+12. Service worker'ı durdur (`chrome://serviceworker-internals`); bekleyen
+    kontrollerin iptal edildiğini, `workerTabId`'nin korunduğunu ve
+    kullanıcıya "tekrar deneyin" denildiğini doğrula.
 13. 20 MB üstü görsel: "Görsel çok büyük".
 14. Canvas fallback: yeniden kodlama uyarısı.
 15. Aynı görseli tekrar kontrol: önbellek; "Yeniden kontrol" zorlar.
+16. Sağ tık bağlam menüsüyle kontrol; sonucun rozet/bildirim olarak
+    görünmesi.
+17. Klavye-only: menü tuşuyla bağlam menüsü, sonuç duyurusu, Esc.
+
+### Canlı test bütçesi
+
+synthid.com kullanıcı başına kota uygular. Testler için **ayrı hesap
+açılmayacak** (site şartlarındaki çoklu hesap/kota kaçınma yasağı
+nedeniyle). Mevcut hesapla en fazla **4 canlı yükleme** yapılır:
+
+1. SynthID filigranlı bir görsel (Gemini/Imagen çıktısı) — `detected`.
+2. Normal bir fotoğraf — `not_detected`.
+3. Düşük çözünürlüklü/thumbnail bir görsel — `low_resolution` veya
+   `not_enough_detail`.
+4. Bir hata/kenar durumu (gerekirse).
+
+Kalan manuel senaryolar (iframe, SPA, worker yeniden başlatma, kota
+metni, giriş/şart penceresi, 20 MB sınırı, canvas fallback) yerel bir
+synthid.com DOM fixture'ı veya ağ isteği mock'u ile doğrulanır. Canlı
+testlerde her yükleme arasında en az 10 sn beklenir; kota mesajı
+görülürse test durur.
 
 ### Kabul kriterleri
 
@@ -540,3 +599,8 @@ Gizlilik:
 | Görsel kaynağı | Orijinal URL öncelikli | Filigran tespiti için kalite |
 | Gizlilik | Görsel/URL kalıcı saklanmaz | Gereksiz veri tutmamak |
 | ToS uyarısı | README + popup | Bilinçli kullanım |
+| Worker çökmesi | Bekleyenleri iptal et, otomatik devam yok | Baytlar kalıcı değil; geç yükleme yapmamak |
+| Giriş/şart engeli | Kuyruğu temizle, yeniden tıklat | Kullanıcı onayı olmadan devam etmemek |
+| Klavye yolu | Görsel bağlam menüsü + "her zaman göster" | Hover-only erişilebilir değil |
+| Çerez bildirimi | Otomatik kapatma yok | Kullanıcı adına seçim yapmamak |
+| Canlı test | En fazla 4 yükleme, ayrı hesap yok | Kota ve çoklu hesap yasağı |
