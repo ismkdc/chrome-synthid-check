@@ -1,20 +1,34 @@
 {
   "manifest_version": 3,
   "name": "SynthID AI Check",
-  "version": "0.1.0",
-  "description": "Görselleri SynthID Detector ile kontrol et.",
-  "minimum_chrome_version": "110",
-  "permissions": ["storage", "tabs", "scripting", "contextMenus"],
-  "host_permissions": ["<all_urls>", "https://synthid.com/*"],
-  "background": { "service_worker": "src/background.js" },
+  "version": "0.2.0",
+  "description": "Check images for Google's SynthID AI watermark with one click.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "https://synthid.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "exclude_matches": ["https://synthid.com/*"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "exclude_matches": [
+        "https://synthid.com/*"
+      ],
       "js": [
         "src/shared/constants.js",
         "src/shared/settings.js",
-        "src/shared/strings.tr.js",
+        "src/shared/strings.js",
         "src/shared/srcset.js",
         "src/content/image-candidate.js",
         "src/content/overlay.css.js",
@@ -25,21 +39,42 @@
       "all_frames": true
     },
     {
-      "matches": ["https://synthid.com/*"],
+      "matches": [
+        "https://synthid.com/*"
+      ],
       "js": [
         "src/shared/constants.js",
         "src/shared/base64.js",
         "src/shared/result-parser.js",
         "src/content/synthid-selectors.js",
+        "src/content/synthid-auth.js",
         "src/content/synthid.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://synthid.com/*"
+      ],
+      "js": [
+        "src/content/synthid-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ],
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_title": "SynthID AI Check",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

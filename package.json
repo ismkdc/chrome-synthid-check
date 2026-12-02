@@ -1,7 +1,10 @@
 {
-  "name": "synthid-ai-check",
+  "name": "chrome-synthid-check",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "Chrome extension that checks images for Google's SynthID AI watermark with one click.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/ismkdc/chrome-synthid-check.git" },
   "scripts": { "test": "node --test tests/*.test.js" },
   "engines": { "node": ">=20" }
 }

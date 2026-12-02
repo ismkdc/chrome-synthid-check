@@ -40,6 +40,15 @@
     }
 
     .pill .spark { color: #c4b5fd; font-size: 13px; line-height: 1; }
+    .badge .spark { color: var(--badge-color, #c4b5fd); font-size: 13px; line-height: 1; }
+
+    /* "AI detected" stands out: same pill, filled with the status colour. */
+    .badge.alert {
+      border-color: rgba(255, 255, 255, 0.35);
+      background: var(--badge-color, #7c3aed);
+      color: #fff;
+    }
+    .badge.alert .spark { color: #fff; }
     .badge .dot {
       width: 8px;
       height: 8px;

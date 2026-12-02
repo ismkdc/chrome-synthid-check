@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,37 +16,37 @@
   </style>
 </head>
 <body>
-  <h1>SynthID AI Check — yerel fixture</h1>
+  <h1>SynthID AI Check — local fixture</h1>
   <main class="grid">
     <figure>
-      <img id="large" src="images/landscape.jpg" alt="Büyük manzara">
-      <figcaption>Büyük görsel — AI Check görünmeli.</figcaption>
+      <img id="large" src="images/landscape.jpg" alt="Large landscape">
+      <figcaption>Large image — AI Check should appear.</figcaption>
     </figure>
     <figure>
-      <img id="rendered-small" src="images/landscape.jpg" width="60" height="45" alt="Küçük render">
-      <figcaption>Doğal boyutu büyük, render 60×45 — düğme görünmemeli.</figcaption>
+      <img id="rendered-small" src="images/landscape.jpg" width="60" height="45" alt="Small render">
+      <figcaption>Large natural size, rendered 60×45 — no button.</figcaption>
     </figure>
     <figure>
-      <img id="icon" src="images/icon.png" alt="Küçük ikon">
-      <figcaption>32×32 ikon — düğme görünmemeli.</figcaption>
+      <img id="icon" src="images/icon.png" alt="Small icon">
+      <figcaption>32×32 icon — no button.</figcaption>
     </figure>
     <figure>
       <img id="srcset" src="images/landscape.jpg"
            srcset="images/icon.png 32w, images/landscape.jpg 800w"
            alt="Srcset manzara">
-      <figcaption>srcset — en büyük aday kullanılmalı.</figcaption>
+      <figcaption>srcset — the largest candidate should be used.</figcaption>
     </figure>
     <figure>
-      <img id="lazy" src="images/icon.png" data-src="images/landscape.jpg" alt="Tembel yüklenen manzara">
-      <figcaption>1 sn sonra data-src'den yüklenir.</figcaption>
+      <img id="lazy" src="images/icon.png" data-src="images/landscape.jpg" alt="Lazy-loaded landscape">
+      <figcaption>Loads from data-src after 1 s.</figcaption>
     </figure>
     <figure>
-      <img id="small-photo" src="images/small.jpg" alt="Küçük fotoğraf">
-      <figcaption>120×120 küçük fotoğraf — mock testte 'not detected' senaryosu.</figcaption>
+      <img id="small-photo" src="images/small.jpg" alt="Small photo">
+      <figcaption>120×120 small photo — the 'not detected' case in the mock test.</figcaption>
     </figure>
     <figure>
-      <img id="remote" src="https://picsum.photos/600/400" alt="Uzak görsel">
-      <figcaption>Cross-origin görsel (ağ varsa).</figcaption>
+      <img id="remote" src="https://picsum.photos/600/400" alt="Remote image">
+      <figcaption>Cross-origin image (if online).</figcaption>
     </figure>
   </main>
   <h2>iframe</h2>

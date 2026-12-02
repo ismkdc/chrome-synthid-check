@@ -1,86 +1,93 @@
 'use strict';
 
-const {
-  MESSAGE,
-  LIMITS,
-  normalizeSettings,
-  labelForStatus
-} = globalThis.SynthIDCheck;
+const { MESSAGE, normalizeSettings, labelForStatus } = globalThis.SynthIDCheck;
 
-const workerStateEl = document.getElementById('worker-state');
-const queueStateEl = document.getElementById('queue-state');
-const lastResultEl = document.getElementById('last-result');
-const statusEl = document.getElementById('status');
-const openButton = document.getElementById('open-worker');
 const enabledInput = document.getElementById('enabled');
-const displayModeSelect = document.getElementById('display-mode');
-const minSizeSelect = document.getElementById('min-size');
-const siteToggleButton = document.getElementById('site-toggle');
+const siteInput = document.getElementById('site-enabled');
+const siteLabel = document.getElementById('site-label');
+const modeInputs = [...document.querySelectorAll('input[name="display-mode"]')];
 const consentCard = document.getElementById('consent');
 const consentButton = document.getElementById('consent-button');
+const signinCard = document.getElementById('signin');
+const signinText = document.getElementById('signin-text');
+const signinButton = document.getElementById('signin-button');
+const statusEl = document.getElementById('status');
+const openButton = document.getElementById('open-worker');
 
 let settings = normalizeSettings(null);
 let currentOrigin = null;
+let currentHost = '';
 let statusTimer = null;
 let saving = false;
+let flash = '';
+let flashTimer = null;
 
-const WORKER_LABELS = {
-  ready: 'Hazır',
-  closed: 'Kapalı',
-  signin_required: 'Giriş gerekli',
-  terms_required: 'Şartlar gerekli'
-};
-
-function setStatus(text) {
-  statusEl.textContent = text || '';
+function showFlash(text) {
+  flash = text;
+  statusEl.textContent = text;
+  if (flashTimer !== null) clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => {
+    flash = '';
+    flashTimer = null;
+    refreshStatus();
+  }, 2500);
 }
 
 function renderSettings() {
   enabledInput.checked = settings.enabled;
-  displayModeSelect.value = settings.displayMode;
-  minSizeSelect.value = String(settings.minSize);
+  document.body.classList.toggle('off', !settings.enabled);
+  for (const input of modeInputs) input.checked = input.value === settings.displayMode;
   consentCard.hidden = settings.consentSeen;
-  renderSiteToggle();
+
+  if (currentOrigin) {
+    siteLabel.textContent = `On ${currentHost}`;
+    siteInput.disabled = false;
+    siteInput.checked = !settings.disabledOrigins.includes(currentOrigin);
+  } else {
+    siteLabel.textContent = 'On this page';
+    siteInput.disabled = true;
+    siteInput.checked = false;
+  }
 }
 
-function renderSiteToggle() {
-  if (!currentOrigin) {
-    siteToggleButton.textContent = 'Bu sitede kullanılamaz';
-    siteToggleButton.disabled = true;
-    return;
+function describeActivity(status) {
+  if (status.activeCheckId) {
+    const waiting = status.queueLength || 0;
+    return waiting > 0 ? `Checking… ${waiting} waiting` : 'Checking…';
   }
-  const disabled = settings.disabledOrigins.includes(currentOrigin);
-  siteToggleButton.textContent = disabled ? 'Bu sitede aç' : 'Bu sitede kapat';
-  siteToggleButton.disabled = false;
+  const last = status.lastResult;
+  if (last && last.status && last.status !== 'signin_required' && last.status !== 'terms_required') {
+    return `Last check: ${labelForStatus(last.status)}`;
+  }
+  return '';
 }
 
 function renderStatus(status) {
   if (!status || status.error) {
-    workerStateEl.textContent = '—';
-    queueStateEl.textContent = `0/${LIMITS.MAX_QUEUE}`;
-    lastResultEl.textContent = 'Durum alınamadı';
+    signinCard.hidden = true;
+    if (!flash) statusEl.textContent = '';
     return;
   }
 
-  if (status.settings) {
+  if (status.settings && !saving) {
     settings = normalizeSettings(status.settings);
     renderSettings();
   }
 
-  workerStateEl.textContent = WORKER_LABELS[status.workerState] || 'Kapalı';
-  queueStateEl.textContent = `${status.queueLength || 0}/${LIMITS.MAX_QUEUE}`;
-
-  if (status.lastResult && status.lastResult.status) {
-    lastResultEl.textContent = labelForStatus(status.lastResult.status);
-  } else {
-    lastResultEl.textContent = 'Henüz yok';
+  const blocked = status.workerState === 'signin_required' || status.workerState === 'terms_required';
+  signinCard.hidden = !blocked;
+  if (blocked) {
+    signinText.textContent = status.workerState === 'terms_required'
+      ? 'Accept the synthid.com terms to run checks.'
+      : 'Sign in to synthid.com to run checks.';
   }
+
+  if (!flash) statusEl.textContent = describeActivity(status);
 }
 
 async function refreshStatus() {
   try {
-    const status = await chrome.runtime.sendMessage({ type: MESSAGE.GET_STATUS });
-    renderStatus(status);
+    renderStatus(await chrome.runtime.sendMessage({ type: MESSAGE.GET_STATUS }));
   } catch (_) {
     renderStatus(null);
   }
@@ -88,13 +95,12 @@ async function refreshStatus() {
 
 async function saveSettings(next) {
   settings = normalizeSettings(next);
+  renderSettings();
   saving = true;
   try {
     await chrome.storage.local.set({ settings });
-    renderSettings();
-    setStatus('Ayarlar kaydedildi.');
   } catch (_) {
-    setStatus('Ayarlar kaydedilemedi.');
+    showFlash('Could not save settings.');
   } finally {
     saving = false;
   }
@@ -105,58 +111,54 @@ async function loadOrigin() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.url) return;
     const url = new URL(tab.url);
-    if (url.protocol === 'http:' || url.protocol === 'https:') currentOrigin = url.origin;
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      currentOrigin = url.origin;
+      currentHost = url.hostname.replace(/^www\./, '');
+    }
   } catch (_) {
     currentOrigin = null;
   }
-  renderSiteToggle();
+}
+
+async function openSynthId() {
+  openButton.disabled = true;
+  signinButton.disabled = true;
+  try {
+    const result = await chrome.runtime.sendMessage({ type: MESSAGE.OPEN_WORKER });
+    if (!result || !result.ok) showFlash('Could not open synthid.com.');
+    else window.close();
+  } catch (_) {
+    showFlash('Could not open synthid.com.');
+  } finally {
+    openButton.disabled = false;
+    signinButton.disabled = false;
+  }
 }
 
 enabledInput.addEventListener('change', () => {
   saveSettings({ ...settings, enabled: enabledInput.checked });
 });
 
-displayModeSelect.addEventListener('change', () => {
-  saveSettings({ ...settings, displayMode: displayModeSelect.value });
-});
-
-minSizeSelect.addEventListener('change', () => {
-  saveSettings({ ...settings, minSize: Number(minSizeSelect.value) });
-});
-
-siteToggleButton.addEventListener('click', () => {
+siteInput.addEventListener('change', () => {
   if (!currentOrigin) return;
   const disabled = new Set(settings.disabledOrigins);
-  if (disabled.has(currentOrigin)) disabled.delete(currentOrigin);
+  if (siteInput.checked) disabled.delete(currentOrigin);
   else disabled.add(currentOrigin);
   saveSettings({ ...settings, disabledOrigins: [...disabled] });
 });
+
+for (const input of modeInputs) {
+  input.addEventListener('change', () => {
+    if (input.checked) saveSettings({ ...settings, displayMode: input.value });
+  });
+}
 
 consentButton.addEventListener('click', () => {
   saveSettings({ ...settings, consentSeen: true });
 });
 
-openButton.addEventListener('click', async () => {
-  openButton.disabled = true;
-  setStatus('SynthID sekmesi açılıyor…');
-  try {
-    const result = await chrome.runtime.sendMessage({ type: MESSAGE.OPEN_WORKER });
-    if (result && result.ok) {
-      setStatus(result.blocking === 'signin_required'
-        ? 'SynthID sekmesinde giriş yapın.'
-        : result.blocking === 'terms_required'
-          ? 'SynthID sekmesinde şartları kabul edin.'
-          : 'SynthID sekmesi hazır.');
-      await refreshStatus();
-    } else {
-      setStatus('SynthID sekmesi açılamadı.');
-    }
-  } catch (_) {
-    setStatus('SynthID sekmesi açılamadı.');
-  } finally {
-    openButton.disabled = false;
-  }
-});
+openButton.addEventListener('click', openSynthId);
+signinButton.addEventListener('click', openSynthId);
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.settings || saving) return;
@@ -175,6 +177,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   statusTimer = setInterval(refreshStatus, 2000);
 })();
 
-window.addEventListener('unload', () => {
+window.addEventListener('pagehide', () => {
   if (statusTimer !== null) clearInterval(statusTimer);
 });

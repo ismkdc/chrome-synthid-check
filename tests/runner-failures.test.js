@@ -74,3 +74,16 @@ test('late result with unknown checkId is ignored', async () => {
   await h.runner.handleWorkerMessage({ type: 'CHECK_RESULT', checkId: 'nope', result: { status: 'detected' } });
   assert.ok(h.queue.active);
 });
+
+test('a blocked check keeps the worker open for the user', async () => {
+  const h = createHarness({
+    ensureWorkerTab: async () => ({ tabId: 77, blocking: 'signin_required' }),
+    releaseWorker: async (tabId) => h.calls.push(['release', tabId])
+  });
+  await h.runner.accept(req(), sender);
+  await flush();
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  assert.ok(h.calls.some(c => c[0] === 'focus' && c[1] === 77));
+  assert.equal(h.calls.some(c => c[0] === 'release'), false);
+});

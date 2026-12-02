@@ -39,7 +39,7 @@
     const hover = el('button', 'pill hover');
     hover.type = 'button';
     hover.hidden = true;
-    hover.setAttribute('aria-label', 'Bu görseli SynthID ile kontrol et');
+    hover.setAttribute('aria-label', 'Check if this image is AI');
     const spark = el('span', 'spark', '✦');
     const hoverLabel = el('span', '', 'AI Check');
     hover.append(spark, hoverLabel);
@@ -56,16 +56,16 @@
     const popLabel = el('span', 'pop-label');
     const closeButton = el('button', 'icon-btn', '×');
     closeButton.type = 'button';
-    closeButton.setAttribute('aria-label', 'Kapat');
+    closeButton.setAttribute('aria-label', 'Close');
     popHead.append(popDot, popLabel, closeButton);
     const popConfidence = el('p', 'pop-confidence');
     const popPartner = el('p', 'pop-partner');
     const popDisclaimer = el('p', 'pop-disclaimer', tools.DISCLAIMER);
     const popRaw = el('pre', 'pop-raw');
     const popActions = el('div', 'pop-actions');
-    const openButton = el('button', 'link', "synthid.com'da aç");
+    const openButton = el('button', 'link', 'Open synthid.com');
     openButton.type = 'button';
-    const retryButton = el('button', 'primary', 'Yeniden kontrol et');
+    const retryButton = el('button', 'primary', 'Check again');
     retryButton.type = 'button';
     popActions.append(openButton, retryButton);
     popover.append(popHead, popConfidence, popPartner, popDisclaimer, popRaw, popActions);
@@ -137,7 +137,7 @@
       if (displayMode === 'always' || badges.has(img)) return;
       hoverImg = img;
       hoverLabel.textContent = 'AI Check';
-      hover.setAttribute('aria-label', `Bu görseli SynthID ile kontrol et${img.alt ? `: ${img.alt}` : ''}`);
+      hover.setAttribute('aria-label', `Check if this image is AI${img.alt ? `: ${img.alt}` : ''}`);
       hover.hidden = false;
       positionHover();
       cancelHoverHide();
@@ -148,10 +148,11 @@
       if (entry.pending) {
         entry.el.append(el('span', 'spinner'));
       } else {
-        entry.el.append(el('span', 'dot'));
+        entry.el.append(el('span', 'spark', '✦'));
       }
       entry.el.append(el('span', 'badge-label', entry.label));
       entry.el.style.setProperty('--badge-color', entry.color);
+      entry.el.classList.toggle('alert', Boolean(entry.result && entry.result.status === 'detected'));
       entry.el.setAttribute('aria-label', entry.label);
     }
 
@@ -185,9 +186,9 @@
       return entry;
     }
 
-    function setPending(img, label = 'Kontrol ediliyor…') {
+    function setPending(img, label = 'Checking…') {
       upsertBadge(img, { kind: 'pending', label, color: '#7c3aed', pending: true, result: null });
-      live.textContent = `SynthID: ${label}`;
+      live.textContent = `AI Check: ${label}`;
     }
 
     function setResult(img, result) {
@@ -199,7 +200,7 @@
         pending: false,
         result
       });
-      live.textContent = `SynthID sonucu: ${label}`;
+      live.textContent = `AI Check result: ${label}`;
     }
 
     function removeBadge(img) {
@@ -243,9 +244,9 @@
     }
 
     function confidenceLabel(value) {
-      if (value === 'very_high') return 'Çok yüksek';
-      if (value === 'high') return 'Yüksek';
-      if (value === 'mid') return 'Orta';
+      if (value === 'very_high') return 'Very high';
+      if (value === 'high') return 'High';
+      if (value === 'mid') return 'Mid';
       return '';
     }
 
@@ -275,7 +276,7 @@
       popDot.style.setProperty('--badge-color', entry.color);
       const confidence = confidenceLabel(entry.result.confidence);
       popConfidence.hidden = !confidence;
-      popConfidence.textContent = confidence ? `SynthID güveni: ${confidence}` : '';
+      popConfidence.textContent = confidence ? `Confidence: ${confidence}` : '';
       popPartner.hidden = !entry.result.partner;
       popPartner.textContent = entry.result.partner ? `Partner: ${entry.result.partner}` : '';
       popRaw.textContent = entry.result.rawText || '';

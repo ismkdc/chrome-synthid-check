@@ -8,13 +8,30 @@ if (!globalThis.__synthidAiCheckInjected) {
     parseSiteText,
     base64ToBytes,
     findFileInput,
-    findUploadPanel
+    findUploadPanel,
+    waitForSignedIn,
+    hasSavedFirebaseSession,
+    queryPageAuthState
   } = tools;
 
   const ACTIVE_KEY = 'synthidAiCheckActive';
   let running = false;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function pageText() {
+    return document.body ? document.body.innerText : '';
+  }
+
+  // Diagnostics: the background keeps these in storage.session because this
+  // window (and its console) is closed as soon as the queue drains.
+  function debug(event, data) {
+    send({
+      type: MESSAGE.DEBUG_LOG,
+      event,
+      data: Object.assign({ path: location.pathname, visibility: document.visibilityState }, data)
+    });
+  }
 
   function send(message) {
     try {
@@ -57,6 +74,13 @@ if (!globalThis.__synthidAiCheckInjected) {
   }
 
   function sendResult(checkId, result, startedAt) {
+    const unusual = !['detected', 'not_detected', 'unsure', 'low_resolution', 'not_enough_detail', 'low_quality'].includes(result.status);
+    debug('result', {
+      status: result.status,
+      errorCode: result.errorCode || null,
+      confidence: result.confidence || null,
+      text: unusual ? pageText().replace(/\s+/g, ' ').trim() : null
+    });
     send({
       type: MESSAGE.CHECK_RESULT,
       checkId,
@@ -125,6 +149,28 @@ if (!globalThis.__synthidAiCheckInjected) {
         return;
       }
 
+      // Do not upload before the site has restored the Firebase session, or
+      // it answers with its sign-in dialog even for a signed-in user.
+      debug('run_start', { hasInput: Boolean(findFileInput()) });
+      const auth = await waitForSignedIn({
+        hasSavedSession: async () => {
+          const saved = await hasSavedFirebaseSession();
+          debug('saved_session', { saved: saved === null ? 'unknown' : saved });
+          return saved;
+        },
+        queryAuthState: async () => {
+          const state = await queryPageAuthState(window, LIMITS.AUTH_READY_TIMEOUT_MS);
+          debug('firebase_auth', { state });
+          return state;
+        },
+        sleep
+      });
+      debug('auth', { result: auth });
+      if (auth === 'signed_out') {
+        sendResult(payload.checkId, { status: 'signin_required' }, startedAt);
+        return;
+      }
+
       const input = findFileInput();
       if (!input) {
         sendResult(payload.checkId, { status: 'error', errorCode: 'file_input_missing' }, startedAt);
@@ -139,6 +185,7 @@ if (!globalThis.__synthidAiCheckInjected) {
       storeActive(payload.checkId, startedAt);
 
       try {
+        debug('upload_set', { mime: payload.mime });
         input.files = dataTransfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -153,6 +200,7 @@ if (!globalThis.__synthidAiCheckInjected) {
         return Boolean(parsed.status) || isDetecting();
       }, LIMITS.UPLOAD_TRIGGER_TIMEOUT_MS);
 
+      debug('upload_wait', { started: Boolean(started), detecting: isDetecting() });
       if (!started) {
         const panel = findUploadPanel(input);
         if (panel) dispatchDrop(panel, dataTransfer);
@@ -210,6 +258,7 @@ if (!globalThis.__synthidAiCheckInjected) {
     if (!message || typeof message.type !== 'string') return false;
 
     if (message.type === MESSAGE.WORKER_PING) {
+      debug('ping', { hasInput: Boolean(findFileInput()), blocking: blockingStatus() });
       sendResponse({
         ok: true,
         url: location.href,
@@ -246,5 +295,11 @@ if (!globalThis.__synthidAiCheckInjected) {
     return false;
   });
 
+  window.addEventListener('synthid-ai-check:signed-in', () => {
+    debug('signed_in_on_page', {});
+    send({ type: MESSAGE.WORKER_SIGNED_IN });
+  });
+
+  debug('page_loaded', {});
   resumeIfNeeded();
 }

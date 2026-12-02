@@ -9,11 +9,10 @@
     GET_STATUS: 'GET_STATUS',
     STATUS: 'STATUS',
     OPEN_WORKER: 'OPEN_WORKER',
-    SHOW_TOAST: 'SHOW_TOAST',
     RUN_CHECK: 'RUN_CHECK',
     WORKER_PING: 'WORKER_PING',
-    WORKER_PONG: 'WORKER_PONG',
-    CHECK_CONTEXT_IMAGE: 'CHECK_CONTEXT_IMAGE'
+    DEBUG_LOG: 'DEBUG_LOG',
+    WORKER_SIGNED_IN: 'WORKER_SIGNED_IN'
   });
 
   const STATUS = Object.freeze({
@@ -48,6 +47,7 @@
     RESULT_TIMEOUT_MS: 90_000,
     IMAGE_FETCH_TIMEOUT_MS: 20_000,
     WORKER_READY_TIMEOUT_MS: 30_000,
+    AUTH_READY_TIMEOUT_MS: 15_000,
     UPLOAD_TRIGGER_TIMEOUT_MS: 10_000,
     MIN_GAP_MS: 1_000,
     CACHE_TTL_MS: 600_000,
@@ -62,7 +62,8 @@
   const STORAGE_KEYS = Object.freeze({
     SETTINGS: 'settings',
     WORKER_TAB_ID: 'synthidWorkerTabId',
-    LAST_RESULT: 'synthidLastResult'
+    WORKER_WINDOW_ID: 'synthidWorkerWindowId',
+    WORKER_SHOWN: 'synthidWorkerShown'
   });
 
   const api = {

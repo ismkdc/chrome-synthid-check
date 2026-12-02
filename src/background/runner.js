@@ -31,6 +31,21 @@
     let activeWorkerTabId = null;
     let lastResult = null;
     let runToken = 0;
+    let releasableWorkerTabId = null;
+
+    function releaseWorker() {
+      const tabId = releasableWorkerTabId;
+      releasableWorkerTabId = null;
+      if (tabId === null || typeof deps.releaseWorker !== 'function') return;
+      try {
+        const pending = deps.releaseWorker(tabId);
+        if (pending && typeof pending.catch === 'function') {
+          pending.catch((error) => logger.warn('release worker failed', error));
+        }
+      } catch (error) {
+        logger.warn('release worker failed', error);
+      }
+    }
 
     function emitStatus() {
       try {
@@ -95,6 +110,9 @@
       emitStatus();
 
       if (options.blocked) {
+        // The worker is shown to the user and stays open; any other worker
+        // is closed once the queue drains.
+        releasableWorkerTabId = null;
         if (workerTabId !== undefined && workerTabId !== null) {
           try {
             const pending = focusWorkerTab(workerTabId);
@@ -124,6 +142,7 @@
         sendResult(entry, { status: 'timeout', reason: 'queue_expired', errorCode: 'queue_expired' });
       }
       if (!item) {
+        releaseWorker();
         emitStatus();
         return;
       }
@@ -156,6 +175,7 @@
           finish(item, { status: 'error', errorCode: 'worker_failed' });
           return;
         }
+        releasableWorkerTabId = worker.tabId;
         if (stale()) return;
 
         if (worker.blocking) {
@@ -295,6 +315,7 @@
       current = null;
       running = false;
       activeWorkerTabId = null;
+      releaseWorker();
       emitStatus();
     }
 
@@ -306,18 +327,12 @@
       };
     }
 
-    function getActiveWorkerTabId() {
-      return activeWorkerTabId;
-    }
-
     return {
       accept,
       handleWorkerMessage,
       cancelForSource,
       cancelAll,
-      getStatus,
-      getActiveWorkerTabId,
-      _pump: pump
+      getStatus
     };
   }
 

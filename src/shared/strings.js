@@ -2,20 +2,20 @@
   'use strict';
 
   const STATUS_LABELS = Object.freeze({
-    detected: 'SynthID: var',
-    not_detected: 'SynthID izi yok',
-    unsure: 'Belirsiz',
-    low_resolution: 'Çözünürlük düşük',
-    not_enough_detail: 'Yetersiz ayrıntı',
-    low_quality: 'Kalite düşük',
-    empty: 'Boş dosya',
-    quota: 'Kota aşıldı',
-    error: 'Sonuç okunamadı',
-    signin_required: 'Giriş gerekli',
-    terms_required: 'Şartlar gerekli',
-    timeout: 'Zaman aşımı',
-    unreadable: 'Sonuç okunamadı',
-    cancelled: 'İptal edildi'
+    detected: 'AI detected',
+    not_detected: 'No AI watermark',
+    unsure: 'Unsure',
+    low_resolution: 'Low resolution',
+    not_enough_detail: 'Not enough detail',
+    low_quality: 'Low quality',
+    empty: 'Empty file',
+    quota: 'Quota exceeded',
+    error: 'Could not read result',
+    signin_required: 'Sign-in required',
+    terms_required: 'Accept terms first',
+    timeout: 'Timed out',
+    unreadable: 'Could not read result',
+    cancelled: 'Cancelled'
   });
 
   const STATUS_COLORS = Object.freeze({
@@ -35,7 +35,7 @@
     cancelled: '#6b7280'
   });
 
-  const DISCLAIMER = "SynthID yalnızca ortakların filigranını arar. 'İz yok' sonucu, görselin AI ile üretilmediğini kanıtlamaz.";
+  const DISCLAIMER = "This only finds the invisible watermark that Google and its partners add to AI images. 'No AI watermark' does not prove the image was not made with AI.";
 
   function labelForStatus(status) {
     return STATUS_LABELS[status] || STATUS_LABELS.unreadable;

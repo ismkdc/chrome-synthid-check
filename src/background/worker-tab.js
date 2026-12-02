@@ -6,12 +6,15 @@
     : root.SynthIDCheck;
 
   const INJECT_FILES = [
-    'shared/constants.js',
-    'shared/base64.js',
-    'shared/result-parser.js',
-    'content/synthid-selectors.js',
-    'content/synthid.js'
+    'src/shared/constants.js',
+    'src/shared/base64.js',
+    'src/shared/result-parser.js',
+    'src/content/synthid-selectors.js',
+    'src/content/synthid-auth.js',
+    'src/content/synthid.js'
   ];
+
+  const MAIN_WORLD_FILE = 'src/content/synthid-main.js';
 
   function createWorkerAdapter({ chromeApi, storage, setTimer, clearTimer, logger = console }) {
     const tabs = chromeApi.tabs;
@@ -29,6 +32,7 @@
 
     async function inject(tabId) {
       try {
+        await chromeApi.scripting.executeScript({ target: { tabId }, files: [MAIN_WORLD_FILE], world: 'MAIN' });
         await chromeApi.scripting.executeScript({ target: { tabId }, files: INJECT_FILES });
         return true;
       } catch (error) {
@@ -71,28 +75,104 @@
       return result;
     }
 
-    async function ensureWorkerTab() {
-      const stored = await storage.get(constants.STORAGE_KEYS.WORKER_TAB_ID);
-      const storedId = stored && stored[constants.STORAGE_KEYS.WORKER_TAB_ID];
+    const KEYS = constants.STORAGE_KEYS;
 
-      if (storedId) {
+    async function readState() {
+      const stored = (await storage.get([KEYS.WORKER_TAB_ID, KEYS.WORKER_WINDOW_ID, KEYS.WORKER_SHOWN])) || {};
+      return {
+        tabId: stored[KEYS.WORKER_TAB_ID] || null,
+        windowId: stored[KEYS.WORKER_WINDOW_ID] || null,
+        shown: stored[KEYS.WORKER_SHOWN] === true
+      };
+    }
+
+    async function forget() {
+      await storage.set({
+        [KEYS.WORKER_TAB_ID]: null,
+        [KEYS.WORKER_WINDOW_ID]: null,
+        [KEYS.WORKER_SHOWN]: false
+      });
+    }
+
+    async function ensureWorkerTab() {
+      const state = await readState();
+
+      if (state.tabId) {
         try {
-          const tab = await tabs.get(storedId);
+          const tab = await tabs.get(state.tabId);
           if (tab && typeof tab.url === 'string' && tab.url.startsWith('https://synthid.com')) {
-            const ready = await ensureReady(storedId);
-            return { tabId: storedId, blocking: ready.blocking };
+            const ready = await ensureReady(state.tabId);
+            return { tabId: state.tabId, blocking: ready.blocking };
           }
         } catch (_) {
-          // Fall through to creating a fresh worker tab.
+          // Fall through to creating a fresh worker window.
         }
       }
 
-      const tab = await tabs.create({ url: constants.WORKER_URL, active: false });
+      // The worker lives in its own minimized window so it never shows up
+      // among the user's tabs; release() closes it again when the queue drains.
+      const win = await windows.create({
+        url: constants.WORKER_URL,
+        type: 'normal',
+        state: 'minimized',
+        focused: false
+      });
+      const tab = win && Array.isArray(win.tabs) ? win.tabs[0] : null;
+      if (!tab || !Number.isInteger(tab.id)) throw new Error('Worker window has no tab');
+      await storage.set({
+        [KEYS.WORKER_TAB_ID]: tab.id,
+        [KEYS.WORKER_WINDOW_ID]: win.id,
+        [KEYS.WORKER_SHOWN]: false
+      });
       await tabs.update(tab.id, { autoDiscardable: false });
-      await storage.set({ [constants.STORAGE_KEYS.WORKER_TAB_ID]: tab.id });
       await waitForComplete(tab.id);
       const ready = await ensureReady(tab.id);
       return { tabId: tab.id, blocking: ready.blocking };
+    }
+
+    async function release() {
+      const state = await readState();
+      if (!state.tabId) return;
+      // A worker the user was asked to look at (sign-in, terms, "open" button)
+      // stays open until they close it themselves.
+      if (state.shown) return;
+
+      let tab = null;
+      try { tab = await tabs.get(state.tabId); } catch (_) { tab = null; }
+      if (tab) {
+        try {
+          let closeWindow = false;
+          if (state.windowId && tab.windowId === state.windowId) {
+            const inWindow = await tabs.query({ windowId: state.windowId });
+            closeWindow = Array.isArray(inWindow) && inWindow.length === 1;
+          }
+          if (closeWindow) await windows.remove(state.windowId);
+          else await tabs.remove(state.tabId);
+        } catch (error) {
+          logger.warn('worker release failed', error);
+        }
+      }
+      await forget();
+    }
+
+    // The user signed in on the worker page we brought up: hide it again.
+    async function hideAfterSignIn(tabId, { busy = false } = {}) {
+      const state = await readState();
+      if (!state.tabId || state.tabId !== tabId) return 'ignored';
+      await storage.set({ [KEYS.WORKER_SHOWN]: false });
+      if (!busy) {
+        await release();
+        return 'closed';
+      }
+      try {
+        const tab = await tabs.get(tabId);
+        if (tab && state.windowId && tab.windowId === state.windowId) {
+          await windows.update(state.windowId, { state: 'minimized' });
+        }
+      } catch (error) {
+        logger.warn('worker minimize failed', error);
+      }
+      return 'minimized';
     }
 
     async function resetToHome(tabId) {
@@ -121,10 +201,11 @@
     }
 
     async function focus(tabId) {
+      await storage.set({ [KEYS.WORKER_SHOWN]: true });
       await tabs.update(tabId, { active: true });
       const tab = await tabs.get(tabId);
       if (tab && Number.isInteger(tab.windowId)) {
-        await windows.update(tab.windowId, { focused: true });
+        await windows.update(tab.windowId, { state: 'normal', focused: true });
       }
     }
 
@@ -137,7 +218,7 @@
       }
     }
 
-    return { ensureWorkerTab, resetToHome, sendRunCheck, focus, isAlive };
+    return { ensureWorkerTab, resetToHome, sendRunCheck, focus, isAlive, release, hideAfterSignIn };
   }
 
   const api = { createWorkerAdapter };

@@ -80,3 +80,62 @@ test('a dead source tab is not uploaded', async () => {
   assert.equal(h.calls.some(c => c[0] === 'run'), false);
   assert.equal(h.queue.active, null);
 });
+
+test('the worker is released once the queue drains, not between back-to-back checks', async () => {
+  const h = createHarness({ releaseWorker: async (tabId) => h.calls.push(['release', tabId]) });
+  const first = await h.runner.accept(req({ imageKey: '1', url: 'https://x.test/1.png' }), sender);
+  await flush();
+  const second = await h.runner.accept(req({ imageKey: '2', url: 'https://x.test/2.png' }), sender);
+  await flush();
+
+  await h.runner.handleWorkerMessage({ type: 'CHECK_RESULT', checkId: first.checkId, result: { status: 'detected' } });
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  assert.equal(h.calls.some(c => c[0] === 'release'), false);
+
+  await h.runner.handleWorkerMessage({ type: 'CHECK_RESULT', checkId: second.checkId, result: { status: 'not_detected' } });
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'release'), [['release', 77]]);
+});
+
+test('the worker is released after a failed check too', async () => {
+  const h = createHarness({ releaseWorker: async (tabId) => h.calls.push(['release', tabId]) });
+  await h.runner.accept(req(), sender);
+  await flush();
+  h.tick(LIMITS.HEARTBEAT_TIMEOUT_MS + 1);
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'release'), [['release', 77]]);
+});
+
+test('cancelAll releases the worker', async () => {
+  const h = createHarness({ releaseWorker: async (tabId) => h.calls.push(['release', tabId]) });
+  await h.runner.accept(req(), sender);
+  await flush();
+  await h.runner.cancelAll('test');
+  await flush();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'release'), [['release', 77]]);
+});
+
+test('the worker is still released when the last queued check fails before reaching it', async () => {
+  let n = 0;
+  const h = createHarness({
+    releaseWorker: async (tabId) => h.calls.push(['release', tabId]),
+    fetchImage: async () => {
+      n += 1;
+      if (n === 2) { const e = new Error('x'); e.code = 'fetch_failed'; throw e; }
+      return { bytes: new Uint8Array([1]), mime: 'image/png', ext: 'png', filename: 'x.png' };
+    }
+  });
+  const first = await h.runner.accept(req({ imageKey: '1', url: 'https://x.test/1.png' }), sender);
+  await flush();
+  await h.runner.accept(req({ imageKey: '2', url: 'https://x.test/2.png' }), sender);
+  await flush();
+  await h.runner.handleWorkerMessage({ type: 'CHECK_RESULT', checkId: first.checkId, result: { status: 'detected' } });
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  h.tick(LIMITS.MIN_GAP_MS + 1);
+  await flush();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'release'), [['release', 77]]);
+});

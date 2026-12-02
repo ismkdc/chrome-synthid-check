@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,72 +7,55 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">✦</span>
-      <div>
-        <h1>SynthID AI Check</h1>
-        <p class="subtitle">Görselleri SynthID Detector ile kontrol et.</p>
-      </div>
-    </div>
+  <header class="head">
+    <h1>SynthID AI Check</h1>
+    <label class="switch" title="Turn the extension on or off">
+      <input id="enabled" type="checkbox" role="switch" aria-label="Extension enabled">
+      <span class="track" aria-hidden="true"></span>
+    </label>
   </header>
 
-  <main>
-    <section class="card status-card" aria-labelledby="status-title">
-      <h2 id="status-title">Durum</h2>
-      <dl>
-        <div><dt>SynthID sekmesi</dt><dd id="worker-state">—</dd></div>
-        <div><dt>Kuyruk</dt><dd id="queue-state">0/3</dd></div>
-        <div><dt>Son kontrol</dt><dd id="last-result">Henüz yok</dd></div>
-      </dl>
-      <p id="status" class="status" role="status"></p>
-      <button id="open-worker" class="primary" type="button">SynthID sekmesini aç</button>
-    </section>
-
-    <section class="card" aria-labelledby="settings-title">
-      <h2 id="settings-title">Ayarlar</h2>
-      <label class="row switch-row">
-        <span>Eklenti etkin</span>
-        <input id="enabled" type="checkbox">
-      </label>
-      <label class="row">
-        <span>Görünüm</span>
-        <select id="display-mode">
-          <option value="hover">Fareyle üzerine gelince</option>
-          <option value="always">Her zaman göster</option>
-        </select>
-      </label>
-      <label class="row">
-        <span>Minimum görsel boyutu</span>
-        <select id="min-size">
-          <option value="64">64 px</option>
-          <option value="96">96 px</option>
-          <option value="128">128 px</option>
-          <option value="160">160 px</option>
-        </select>
-      </label>
-      <button id="site-toggle" class="secondary" type="button">Bu sitede kapat</button>
-    </section>
-
-    <section id="consent" class="card consent" hidden>
-      <h2>Kullanım uyarısı</h2>
-      <p>
-        Bu eklenti synthid.com arayüzünü otomatik kullanır. Site şartları otomasyonu
-        yasaklar; hesabınız askıya alınabilir. Görseller yalnızca siz tıkladığınızda
-        synthid.com'a gönderilir.
-      </p>
-      <button id="consent-button" class="primary" type="button">Anladım</button>
-    </section>
-
-    <p class="footer">
-      SynthID yalnızca ortakların filigranını arar; “izi yok” sonucu görselin AI
-      olmadığını kanıtlamaz.
+  <section id="consent" class="notice" hidden>
+    <p>
+      Images are sent to synthid.com only when you click AI Check. The
+      site's terms forbid automation, so your account could be restricted.
     </p>
-  </main>
+    <button id="consent-button" class="link" type="button">Got it</button>
+  </section>
+
+  <section id="signin" class="notice warn" hidden>
+    <p id="signin-text">Sign in to synthid.com to run checks.</p>
+    <button id="signin-button" class="link" type="button">Open synthid.com</button>
+  </section>
+
+  <div class="rows">
+    <label class="row">
+      <span class="label" id="site-label">On this site</span>
+      <span class="switch">
+        <input id="site-enabled" type="checkbox" role="switch" aria-labelledby="site-label">
+        <span class="track" aria-hidden="true"></span>
+      </span>
+    </label>
+
+    <div class="row">
+      <span class="label" id="mode-label">Button</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+        <label><input type="radio" name="display-mode" value="hover"><span>On hover</span></label>
+        <label><input type="radio" name="display-mode" value="always"><span>Always</span></label>
+      </div>
+    </div>
+  </div>
+
+  <p id="status" class="status" role="status"></p>
+
+  <footer class="foot">
+    <p>“No AI watermark” does not mean an image is not AI.</p>
+    <button id="open-worker" class="link" type="button">synthid.com account</button>
+  </footer>
 
   <script src="../shared/constants.js"></script>
   <script src="../shared/settings.js"></script>
-  <script src="../shared/strings.tr.js"></script>
+  <script src="../shared/strings.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -3,21 +3,8 @@
 
   const SELECTORS = Object.freeze({
     FILE_INPUT: 'input[type="file"]',
-    UPLOAD_PANEL: ['.upload-panel', '[aria-label="File upload area"]'],
-    RESULT_CARD: ['mat-card', '.mat-mdc-card', '[class*="card"]']
+    UPLOAD_PANEL: ['.upload-panel', '[aria-label="File upload area"]']
   });
-
-  const RESULT_MARKERS = [
-    'SynthID was detected',
-    'SynthID was not detected',
-    'Unsure',
-    'Low resolution',
-    'Not enough details',
-    'Low quality',
-    'Empty file',
-    'Quota exceeded',
-    'Something went wrong'
-  ];
 
   function findFileInput() {
     return document.querySelector(SELECTORS.FILE_INPUT);
@@ -35,17 +22,7 @@
     return null;
   }
 
-  function findResultCard() {
-    for (const selector of SELECTORS.RESULT_CARD) {
-      for (const node of document.querySelectorAll(selector)) {
-        const text = node.innerText || '';
-        if (RESULT_MARKERS.some((marker) => text.includes(marker))) return node;
-      }
-    }
-    return null;
-  }
-
-  const api = { SELECTORS, RESULT_MARKERS, findFileInput, findUploadPanel, findResultCard };
+  const api = { SELECTORS, findFileInput, findUploadPanel };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SynthIDCheck = Object.assign(root.SynthIDCheck || {}, api);

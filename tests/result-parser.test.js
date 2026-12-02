@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseSiteText } = require('../src/shared/result-parser.js');
-const { labelForStatus, DISCLAIMER } = require('../src/shared/strings.tr.js');
+const { labelForStatus, DISCLAIMER } = require('../src/shared/strings.js');
 const cases = require('./fixtures/result-texts.json');
 
 for (const [expected, text] of Object.entries(cases)) {
@@ -31,8 +31,8 @@ test('extracts confidence, partner and truncates raw text', () => {
   assert.ok(r.rawText.length <= 2000);
 });
 
-test('Turkish labels and disclaimer exist', () => {
-  assert.equal(labelForStatus('detected'), 'SynthID: var');
-  assert.equal(labelForStatus('not_detected'), 'SynthID izi yok');
-  assert.match(DISCLAIMER, /AI ile üretilmediğini kanıtlamaz/);
+test('English labels and disclaimer exist', () => {
+  assert.equal(labelForStatus('detected'), 'AI detected');
+  assert.equal(labelForStatus('not_detected'), 'No AI watermark');
+  assert.match(DISCLAIMER, /does not prove the image was not made with AI/);
 });

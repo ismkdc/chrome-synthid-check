@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Twitter/X-style image markup</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; max-width: 600px; }
+    /* React Native Web: the photo is a div background; the real img is invisible underneath. */
+    .photo { position: relative; width: 500px; height: 375px; overflow: hidden; border-radius: 16px; }
+    .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+    .photo img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; z-index: -1; }
+    .cover { position: absolute; inset: 0; }
+  </style>
+</head>
+<body>
+  <h1>Twitter/X-style markup</h1>
+  <p>1) Background div + opacity 0 img: AI Check should appear on hover.</p>
+  <a class="photo" href="#" aria-label="Image">
+    <div class="bg" style="background-image: url(&quot;images/landscape.jpg&quot;);"></div>
+    <img alt="Image" src="images/landscape.jpg" draggable="true">
+  </a>
+  <p>2) Same markup with an extra transparent layer on top: should still appear.</p>
+  <div class="photo">
+    <div class="bg" style="background-image: url(&quot;images/landscape.jpg&quot;);"></div>
+    <img alt="Image" src="images/landscape.jpg">
+    <div class="cover"></div>
+  </div>
+  <p>3) Opacity 0 img without a matching background: no button.</p>
+  <div class="photo">
+    <img alt="Hidden" src="images/landscape.jpg">
+  </div>
+</body>
+</html>

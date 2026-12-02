@@ -11,6 +11,7 @@
     isCandidateImage,
     resolveImageUrl,
     makeImageKey,
+    isPointInRect,
     labelForStatus
   } = tools;
 
@@ -145,12 +146,25 @@
     }
   }
 
+  // The <img> under the pointer: the target itself, or one covered by other
+  // elements (Twitter/X draws photos on a <div> above an invisible <img>).
+  function imageAtPointer(event) {
+    const target = event.target;
+    if (!target || typeof target.closest !== 'function') return null;
+    if (overlay.isUiTarget(target)) return null;
+    const direct = target.closest('img');
+    if (direct) return isCandidateImage(direct, settings.minSize) ? direct : null;
+    if (typeof document.elementsFromPoint !== 'function') return null;
+    for (const el of document.elementsFromPoint(event.clientX, event.clientY)) {
+      if (el.tagName === 'IMG') return isCandidateImage(el, settings.minSize) ? el : null;
+    }
+    return null;
+  }
+
   function onPointerOver(event) {
     if (!overlay || !initialized) return;
-    const target = event.target;
-    if (!target || typeof target.closest !== 'function') return;
-    const img = target.closest('img');
-    if (!img || !isCandidateImage(img, settings.minSize)) return;
+    const img = imageAtPointer(event);
+    if (!img) return;
     hoverImg = img;
     overlay.showHover(img);
     if (hoverHideTimer !== null) {
@@ -161,9 +175,10 @@
 
   function onPointerOut(event) {
     if (!overlay || !hoverImg) return;
-    if (event.target !== hoverImg && !hoverImg.contains(event.target)) return;
     const related = event.relatedTarget;
     if (related && (related === hoverImg || hoverImg.contains(related) || overlay.isUiTarget(related))) return;
+    // Still over the image area (e.g. moving between Twitter's layered divs).
+    if (hoverImg.isConnected && isPointInRect(event.clientX, event.clientY, hoverImg.getBoundingClientRect())) return;
     if (hoverHideTimer !== null) clearTimeout(hoverHideTimer);
     hoverHideTimer = setTimeout(() => {
       hoverHideTimer = null;
@@ -188,7 +203,7 @@
 
     const url = resolveImageUrl(img, location.href);
     if (!url) {
-      overlay.showToast('Görsel adresi bulunamadı.', { status: 'error' });
+      overlay.showToast('Could not find the image URL.', { status: 'error' });
       return;
     }
 
@@ -208,7 +223,7 @@
       try {
         sendUrl = await blobToDataUrl(url);
       } catch (_) {
-        overlay.showToast('Görsel okunamadı.', { status: 'error' });
+        overlay.showToast('Could not read the image.', { status: 'error' });
         return;
       }
     }
@@ -232,7 +247,7 @@
       });
     } catch (_) {
       overlay.setResult(img, { status: 'error', errorCode: 'send_failed', rawText: '' });
-      overlay.showToast('Eklenti bağlantısı kurulamadı.', { status: 'error' });
+      overlay.showToast('Could not reach the extension.', { status: 'error' });
       return;
     }
 
@@ -251,20 +266,20 @@
       if (img.isConnected) {
         overlay.setResult(img, { status: 'timeout', errorCode: 'client_timeout', rawText: '' });
       } else if (overlay) {
-        overlay.showToast('Zaman aşımı.', { status: 'timeout' });
+        overlay.showToast('Timed out.', { status: 'timeout' });
       }
     }, LIMITS.RESULT_TIMEOUT_MS + 10_000);
     pending.set(response.checkId, { img, imageKey, url: sendUrl, timer });
   }
 
   function errorText(code) {
-    if (code === 'queue_full') return 'Sıra dolu (en fazla 3 bekleyen).';
-    if (code === 'invalid_url' || code === 'unsupported_scheme') return 'Görsel adresi geçersiz.';
-    if (code === 'too_large') return 'Görsel 20 MB sınırını aşıyor.';
+    if (code === 'queue_full') return 'Queue is full (3 waiting at most).';
+    if (code === 'invalid_url' || code === 'unsupported_scheme') return 'Invalid image URL.';
+    if (code === 'too_large') return 'Image is larger than 20 MB.';
     if (code === 'not_image' || code === 'http_error' || code === 'network' || code === 'timeout') {
-      return 'Görsel indirilemedi.';
+      return 'Could not download the image.';
     }
-    return 'Kontrol başlatılamadı.';
+    return 'Could not start the check.';
   }
 
   function getCached(key) {
@@ -357,10 +372,10 @@
       const timer = setTimeout(() => {
         if (!pending.has(message.checkId)) return;
         pending.delete(message.checkId);
-        if (overlay) overlay.showToast('Zaman aşımı.', { status: 'timeout' });
+        if (overlay) overlay.showToast('Timed out.', { status: 'timeout' });
       }, LIMITS.RESULT_TIMEOUT_MS + 10_000);
       pending.set(message.checkId, { img: null, imageKey: message.url, url: message.url, timer });
-      overlay.showToast('Kontrol ediliyor…', { sticky: true, status: 'pending' });
+      overlay.showToast('Checking…', { sticky: true, status: 'pending' });
       return false;
     }
 
@@ -368,12 +383,7 @@
       if (!overlay) return false;
       const entry = pending.get(message.checkId);
       if (entry && entry.img && entry.img.isConnected) overlay.setPending(entry.img);
-      else overlay.showToast('Kontrol ediliyor…', { sticky: true, status: 'pending' });
-      return false;
-    }
-
-    if (message.type === MESSAGE.SHOW_TOAST) {
-      if (overlay) overlay.showToast(message.message || '', { status: message.status, sticky: message.sticky, duration: message.duration });
+      else overlay.showToast('Checking…', { sticky: true, status: 'pending' });
       return false;
     }
 

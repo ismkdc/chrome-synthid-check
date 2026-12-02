@@ -34,3 +34,17 @@ test('icons are PNGs with expected dimensions', () => {
     assert.equal(buf.readUInt32BE(20), Number(size));
   }
 });
+
+test('worker injection files exist and match the synthid.com content script', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '../src/background/worker-tab.js'), 'utf8');
+  const list = /INJECT_FILES = \[([\s\S]*?)\]/.exec(src)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
+  for (const file of list) assert.ok(fs.existsSync(path.join(__dirname, '..', file)), file);
+  const m = JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8'));
+  const synthid = m.content_scripts.find((c) => c.matches.includes('https://synthid.com/*') && !c.world);
+  assert.deepEqual(list, synthid.js);
+  const main = m.content_scripts.find((c) => c.matches.includes('https://synthid.com/*') && c.world === 'MAIN');
+  assert.deepEqual(main.js, ['src/content/synthid-main.js']);
+  assert.ok(src.includes("MAIN_WORLD_FILE = 'src/content/synthid-main.js'"));
+});
