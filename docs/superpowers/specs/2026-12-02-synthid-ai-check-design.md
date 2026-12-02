@@ -359,7 +359,8 @@ Kontrollü ve geri alınabilir adımlar:
 - `input.files` ataması Angular'ın `(change)` işleyicisini tetikler;
   `isTrusted` kontrolü yapılmaz. Drop fallback, sitenin mevcut
   sürükle-bırak işleyicisini kullanır.
-- Metin işaretleri tek dosyada (`synthid-selectors.js`) tutulur; site
+- Metin işaretleri `shared/result-parser.js` içinde tek yerde tutulur;
+  DOM seçicileri `content/synthid-selectors.js` içindedir. Site
   dili/İngilizce metin değişirse tek yerden güncellenir.
 - Google çerez bildirimi otomatik kabul/reddedilmez. Yükleme input'una
   erişimi engellemiyorsa yok sayılır; engelliyorsa `terms_required`
@@ -400,8 +401,8 @@ Kontrollü ve geri alınabilir adımlar:
   devam yoktur. Kullanıcı engeli çözdükten sonra yeniden tıklar.
 - Otomatik yeniden deneme yok (kota/ToS riski). Kullanıcı "Yeniden
   kontrol et" ile açıkça tetikler.
-- Worker content script portu koparsa aktif kontrol hata ile kapanır;
-  kuyruk devam eder.
+- Worker content script'ten gelen 5 sn'lik heartbeat 15 sn boyunca
+  kesilirse aktif kontrol hata ile kapanır; kuyruk devam eder.
 - Service worker yeniden başlarsa aktif ve bekleyen tüm kontroller iptal
   edilir; baytlar kalıcı olmadığı için otomatik devam yoktur.
   `storage.session`'dan yalnızca `workerTabId` ve durum geri yüklenir;
