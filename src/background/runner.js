@@ -20,6 +20,7 @@
     } = deps;
 
     const resultTimeoutMs = deps.resultTimeoutMs || 90_000;
+    const heartbeatTimeoutMs = deps.heartbeatTimeoutMs || 15_000;
     const minGapMs = deps.minGapMs || 1_000;
 
     let running = false;
@@ -29,6 +30,7 @@
     let heartbeatTimer = null;
     let activeWorkerTabId = null;
     let lastResult = null;
+    let runToken = 0;
 
     function emitStatus() {
       try {
@@ -79,9 +81,11 @@
       }, ms);
     }
 
-    function finish(item, result) {
+    function finish(item, result, options = {}) {
       if (!current || current.checkId !== item.checkId) return;
+      runToken += 1;
       clearActiveTimers();
+      const workerTabId = activeWorkerTabId !== null ? activeWorkerTabId : options.workerTabId;
       sendResult(item, result);
       queue.completeActive();
       current = null;
@@ -89,6 +93,26 @@
       activeWorkerTabId = null;
       lastResult = Object.assign({}, result, { at: now() });
       emitStatus();
+
+      if (options.blocked) {
+        if (workerTabId !== undefined && workerTabId !== null) {
+          try {
+            const pending = focusWorkerTab(workerTabId);
+            if (pending && typeof pending.catch === 'function') {
+              pending.catch((error) => logger.warn('focus worker failed', error));
+            }
+          } catch (error) {
+            logger.warn('focus worker failed', error);
+          }
+        }
+        const pending = queue.clearPending();
+        for (const entry of pending) {
+          sendResult(entry, { status: 'cancelled', reason: 'blocked', errorCode: 'blocked' });
+        }
+        emitStatus();
+        return;
+      }
+
       schedulePump(minGapMs);
     }
 
@@ -106,12 +130,15 @@
 
       running = true;
       current = item;
+      const token = ++runToken;
+      const stale = () => token !== runToken || !current || current.checkId !== item.checkId;
 
       try {
         if (!(await isTabAlive(item.tabId))) {
           finish(item, { status: 'cancelled', reason: 'source_closed', errorCode: 'source_closed' });
           return;
         }
+        if (stale()) return;
 
         let image;
         try {
@@ -120,6 +147,7 @@
           finish(item, { status: 'error', errorCode: error && error.code ? error.code : 'fetch_failed' });
           return;
         }
+        if (stale()) return;
 
         let worker;
         try {
@@ -128,10 +156,11 @@
           finish(item, { status: 'error', errorCode: 'worker_failed' });
           return;
         }
+        if (stale()) return;
 
         if (worker.blocking) {
           activeWorkerTabId = worker.tabId;
-          finish(item, { status: worker.blocking });
+          finish(item, { status: worker.blocking }, { blocked: true, workerTabId: worker.tabId });
           return;
         }
 
@@ -142,6 +171,13 @@
           finish(item, { status: 'error', errorCode: 'worker_failed' });
           return;
         }
+        if (stale()) return;
+
+        resultTimer = setTimer(() => finish(item, { status: 'timeout' }), resultTimeoutMs);
+        heartbeatTimer = setTimer(
+          () => finish(item, { status: 'timeout', errorCode: 'heartbeat_timeout' }),
+          heartbeatTimeoutMs
+        );
 
         try {
           await sendRunCheck(worker.tabId, {
@@ -155,6 +191,7 @@
           return;
         }
 
+        if (stale()) return;
         emitStatus();
       } catch (error) {
         logger.warn('pump failed', error);
@@ -211,12 +248,54 @@
     async function handleWorkerMessage(message) {
       if (!message || !current || message.checkId !== current.checkId) return;
       if (message.type === 'CHECK_PROGRESS') {
+        if (heartbeatTimer !== null) clearTimer(heartbeatTimer);
+        const item = current;
+        heartbeatTimer = setTimer(
+          () => finish(item, { status: 'timeout', errorCode: 'heartbeat_timeout' }),
+          heartbeatTimeoutMs
+        );
         emitStatus();
         return;
       }
       if (message.type === 'CHECK_RESULT') {
-        finish(current, message.result || { status: 'error' });
+        const result = message.result || { status: 'error' };
+        const blocked = result.status === 'signin_required' || result.status === 'terms_required';
+        finish(current, result, { blocked });
       }
+    }
+
+    async function cancelForSource(tabId, frameId) {
+      if (current && current.tabId === tabId && (frameId === undefined || current.frameId === frameId)) {
+        finish(current, { status: 'cancelled', reason: 'source_closed', errorCode: 'source_closed' });
+      }
+      const removed = queue.removeWhere(
+        (entry) => entry.tabId === tabId && (frameId === undefined || entry.frameId === frameId)
+      );
+      for (const entry of removed) {
+        sendResult(entry, { status: 'cancelled', reason: 'source_closed', errorCode: 'source_closed' });
+      }
+      emitStatus();
+    }
+
+    async function cancelAll(reason) {
+      runToken += 1;
+      clearActiveTimers();
+      if (gapTimer !== null) {
+        clearTimer(gapTimer);
+        gapTimer = null;
+      }
+      const active = current;
+      const cleared = queue.clearAll();
+      if (active) {
+        sendResult(active, { status: 'cancelled', reason: reason || 'cancelled', errorCode: 'cancelled' });
+      }
+      for (const entry of cleared.pending) {
+        sendResult(entry, { status: 'cancelled', reason: reason || 'cancelled', errorCode: 'cancelled' });
+      }
+      current = null;
+      running = false;
+      activeWorkerTabId = null;
+      emitStatus();
     }
 
     function getStatus() {
@@ -234,6 +313,8 @@
     return {
       accept,
       handleWorkerMessage,
+      cancelForSource,
+      cancelAll,
       getStatus,
       getActiveWorkerTabId,
       _pump: pump

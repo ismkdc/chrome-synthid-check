@@ -26,6 +26,7 @@ function createHarness(overrides = {}) {
     uuid: () => `check-${++seq}`,
     logger: { warn() {}, debug() {} },
     resultTimeoutMs: LIMITS.RESULT_TIMEOUT_MS,
+    heartbeatTimeoutMs: LIMITS.HEARTBEAT_TIMEOUT_MS,
     minGapMs: LIMITS.MIN_GAP_MS,
     ...overrides
   };
