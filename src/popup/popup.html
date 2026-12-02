@@ -8,13 +8,71 @@
 </head>
 <body>
   <header>
-    <h1>SynthID AI Check</h1>
-    <p class="subtitle">Görselleri SynthID Detector ile kontrol et.</p>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <div>
+        <h1>SynthID AI Check</h1>
+        <p class="subtitle">Görselleri SynthID Detector ile kontrol et.</p>
+      </div>
+    </div>
   </header>
+
   <main>
-    <button id="open-worker" type="button">SynthID sekmesini aç</button>
-    <p id="status" class="status" role="status">Hazırlanıyor…</p>
+    <section class="card status-card" aria-labelledby="status-title">
+      <h2 id="status-title">Durum</h2>
+      <dl>
+        <div><dt>SynthID sekmesi</dt><dd id="worker-state">—</dd></div>
+        <div><dt>Kuyruk</dt><dd id="queue-state">0/3</dd></div>
+        <div><dt>Son kontrol</dt><dd id="last-result">Henüz yok</dd></div>
+      </dl>
+      <p id="status" class="status" role="status"></p>
+      <button id="open-worker" class="primary" type="button">SynthID sekmesini aç</button>
+    </section>
+
+    <section class="card" aria-labelledby="settings-title">
+      <h2 id="settings-title">Ayarlar</h2>
+      <label class="row switch-row">
+        <span>Eklenti etkin</span>
+        <input id="enabled" type="checkbox">
+      </label>
+      <label class="row">
+        <span>Görünüm</span>
+        <select id="display-mode">
+          <option value="hover">Fareyle üzerine gelince</option>
+          <option value="always">Her zaman göster</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Minimum görsel boyutu</span>
+        <select id="min-size">
+          <option value="64">64 px</option>
+          <option value="96">96 px</option>
+          <option value="128">128 px</option>
+          <option value="160">160 px</option>
+        </select>
+      </label>
+      <button id="site-toggle" class="secondary" type="button">Bu sitede kapat</button>
+    </section>
+
+    <section id="consent" class="card consent" hidden>
+      <h2>Kullanım uyarısı</h2>
+      <p>
+        Bu eklenti synthid.com arayüzünü otomatik kullanır. Site şartları otomasyonu
+        yasaklar; hesabınız askıya alınabilir. Görseller yalnızca siz tıkladığınızda
+        synthid.com'a gönderilir.
+      </p>
+      <button id="consent-button" class="primary" type="button">Anladım</button>
+    </section>
+
+    <p class="footer">
+      SynthID yalnızca ortakların filigranını arar; “izi yok” sonucu görselin AI
+      olmadığını kanıtlamaz.
+    </p>
   </main>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/settings.js"></script>
+  <script src="../shared/strings.tr.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

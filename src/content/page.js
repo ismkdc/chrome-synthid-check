@@ -320,18 +320,31 @@
         pending.delete(message.checkId);
         if (entry.img && entry.img.isConnected && overlay) {
           overlay.setResult(entry.img, result);
+          if (result.status === 'error') overlay.showToast(errorText(result.errorCode), { status: 'error' });
         } else if (overlay) {
           const found = findImageByKey(result.imageKey, result.url);
-          if (found) overlay.setResult(found, result);
-          else overlay.showToast(labelForStatus(result.status), { status: result.status });
+          if (found) {
+            overlay.setResult(found, result);
+            if (result.status === 'error') overlay.showToast(errorText(result.errorCode), { status: 'error' });
+          } else {
+            overlay.showToast(result.status === 'error' ? errorText(result.errorCode) : labelForStatus(result.status), {
+              status: result.status === 'error' ? 'error' : result.status
+            });
+          }
         }
         cacheResult(entry.imageKey || result.imageKey, result);
         return false;
       }
       if (overlay) {
         const found = findImageByKey(result.imageKey, result.url);
-        if (found && found.isConnected) overlay.setResult(found, result);
-        else overlay.showToast(labelForStatus(result.status), { status: result.status });
+        if (found && found.isConnected) {
+          overlay.setResult(found, result);
+          if (result.status === 'error') overlay.showToast(errorText(result.errorCode), { status: 'error' });
+        } else {
+          overlay.showToast(result.status === 'error' ? errorText(result.errorCode) : labelForStatus(result.status), {
+            status: result.status === 'error' ? 'error' : result.status
+          });
+        }
         cacheResult(result.imageKey, result);
       }
       return false;
