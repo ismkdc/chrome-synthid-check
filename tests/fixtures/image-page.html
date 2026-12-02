@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SynthID AI Check fixture</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
+    h1 { font-size: 20px; }
+    .grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    figure { margin: 0; padding: 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+    figcaption { margin-top: 8px; color: #475569; font-size: 12px; }
+    img { max-width: 100%; height: auto; display: block; }
+    iframe { width: 100%; height: 360px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+    .spacer { height: 1200px; }
+  </style>
+</head>
+<body>
+  <h1>SynthID AI Check — yerel fixture</h1>
+  <main class="grid">
+    <figure>
+      <img id="large" src="images/landscape.jpg" alt="Büyük manzara">
+      <figcaption>Büyük görsel — AI Check görünmeli.</figcaption>
+    </figure>
+    <figure>
+      <img id="rendered-small" src="images/landscape.jpg" width="60" height="45" alt="Küçük render">
+      <figcaption>Doğal boyutu büyük, render 60×45 — düğme görünmemeli.</figcaption>
+    </figure>
+    <figure>
+      <img id="icon" src="images/icon.png" alt="Küçük ikon">
+      <figcaption>32×32 ikon — düğme görünmemeli.</figcaption>
+    </figure>
+    <figure>
+      <img id="srcset" src="images/landscape.jpg"
+           srcset="images/icon.png 32w, images/landscape.jpg 800w"
+           alt="Srcset manzara">
+      <figcaption>srcset — en büyük aday kullanılmalı.</figcaption>
+    </figure>
+    <figure>
+      <img id="lazy" src="images/icon.png" data-src="images/landscape.jpg" alt="Tembel yüklenen manzara">
+      <figcaption>1 sn sonra data-src'den yüklenir.</figcaption>
+    </figure>
+    <figure>
+      <img id="remote" src="https://picsum.photos/600/400" alt="Uzak görsel">
+      <figcaption>Cross-origin görsel (ağ varsa).</figcaption>
+    </figure>
+  </main>
+  <h2>iframe</h2>
+  <iframe src="frame.html" title="iframe fixture"></iframe>
+  <div class="spacer"></div>
+  <script>
+    setTimeout(() => {
+      const img = document.getElementById('lazy');
+      img.src = img.dataset.src;
+    }, 1000);
+  </script>
+</body>
+</html>

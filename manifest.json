@@ -9,6 +9,22 @@
   "background": { "service_worker": "src/background.js" },
   "content_scripts": [
     {
+      "matches": ["<all_urls>"],
+      "exclude_matches": ["https://synthid.com/*"],
+      "js": [
+        "src/shared/constants.js",
+        "src/shared/settings.js",
+        "src/shared/strings.tr.js",
+        "src/shared/srcset.js",
+        "src/content/image-candidate.js",
+        "src/content/overlay.css.js",
+        "src/content/overlay.js",
+        "src/content/page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
       "matches": ["https://synthid.com/*"],
       "js": ["src/shared/constants.js", "src/shared/result-parser.js", "src/content/synthid.js"],
       "run_at": "document_idle"
